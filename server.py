@@ -1,12 +1,20 @@
 import os
-import json
+from dotenv import load_dotenv
 from flask import Flask, request, jsonify, send_from_directory
 import psycopg2
 import psycopg2.extras
 
+load_dotenv()
+
 app = Flask(__name__, static_folder=".")
 
-DB = dict(host="localhost", port=5432, dbname="hangman", user="postgres", password="postgres")
+DB = dict(
+    host=os.getenv("DB_HOST", "localhost"),
+    port=int(os.getenv("DB_PORT", 5432)),
+    dbname=os.getenv("DB_NAME", "hangman"),
+    user=os.getenv("DB_USER", "postgres"),
+    password=os.getenv("DB_PASSWORD", ""),
+)
 
 
 def get_conn():
@@ -127,4 +135,5 @@ def recent():
 
 
 if __name__ == "__main__":
-    app.run(port=5050, debug=False)
+    port = int(os.getenv("FLASK_PORT", 5050))
+    app.run(port=port, debug=False)

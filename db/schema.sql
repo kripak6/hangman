@@ -1,9 +1,7 @@
 -- Hangman game stats database schema
--- Run as postgres user: psql -U postgres -f schema.sql
-
-CREATE DATABASE IF NOT EXISTS hangman;
-
-\connect hangman
+-- Usage:
+--   psql -U postgres -c "CREATE DATABASE hangman;"
+--   psql -U postgres -d hangman -f schema.sql
 
 CREATE TABLE IF NOT EXISTS game_sessions (
     id            SERIAL PRIMARY KEY,
