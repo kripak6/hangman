@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hangman</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #a78bfa;
+      margin-bottom: 24px;
+    }
+
+    .game {
+      display: flex;
+      gap: 48px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ── Gallows ── */
+    .gallows svg {
+      filter: drop-shadow(0 0 8px #7c3aed55);
+    }
+
+    .gallows line, .gallows rect, .gallows circle, .gallows path {
+      transition: opacity 0.3s ease;
+    }
+
+    .body-part { opacity: 0; }
+    .body-part.visible { opacity: 1; }
+
+    /* ── Right panel ── */
+    .right {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    /* ── Category badge ── */
+    .category {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: #94a3b8;
+      background: #1e1e2e;
+      border: 1px solid #2d2d44;
+      border-radius: 20px;
+      padding: 4px 14px;
+    }
+
+    /* ── Word display ── */
+    .word {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .letter-box {
+      width: 36px;
+      height: 44px;
+      border-bottom: 3px solid #7c3aed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .letter-box.space {
+      border-bottom: none;
+      width: 20px;
+    }
+
+    /* ── Keyboard ── */
+    .keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .key-row { display: flex; gap: 6px; }
+
+    .key {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      border: 1.5px solid #3b3b5c;
+      background: #1a1a2e;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s, border-color 0.15s;
+      text-transform: uppercase;
+    }
+
+    .key:hover:not(:disabled) {
+      background: #7c3aed;
+      border-color: #a78bfa;
+      transform: translateY(-2px);
+    }
+
+    .key:disabled {
+      cursor: default;
+      transform: none;
+    }
+
+    .key.correct {
+      background: #166534;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+
+    .key.wrong {
+      background: #1c1c2e;
+      border-color: #3b3b5c;
+      color: #3b3b5c;
+    }
+
+    /* ── Status message ── */
+    .status {
+      font-size: 1.1rem;
+      font-weight: 600;
+      min-height: 1.5em;
+      text-align: center;
+    }
+
+    .status.win  { color: #4ade80; }
+    .status.lose { color: #f87171; }
+
+    /* ── Hint ── */
+    .hint-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    .hint-btn {
+      background: none;
+      border: 1.5px solid #3b3b5c;
+      color: #a78bfa;
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .hint-btn:hover:not(:disabled) { background: #2d1b69; }
+    .hint-btn:disabled { color: #3b3b5c; border-color: #2a2a3c; cursor: default; }
+
+    .hint-text {
+      font-style: italic;
+      color: #a78bfa;
+      min-height: 1.2em;
+    }
+
+    /* ── New game button ── */
+    .new-game-btn {
+      padding: 10px 28px;
+      background: #7c3aed;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .new-game-btn:hover { background: #6d28d9; transform: translateY(-1px); }
+
+    /* ── Wrong count ── */
+    .wrong-count {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    .wrong-count span { color: #f87171; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<h1>Hangman</h1>
+
+<div class="game">
+  <!-- Gallows -->
+  <div class="gallows">
+    <svg width="200" height="240" viewBox="0 0 200 240">
+      <!-- Structural frame (always visible) -->
+      <line x1="20" y1="230" x2="180" y2="230" stroke="#4b5563" stroke-width="4" stroke-linecap="round"/>
+      <line x1="60" y1="230" x2="60" y2="20" stroke="#4b5563" stroke-width="4" stroke-linecap="round"/>
+      <line x1="60" y1="20" x2="130" y2="20" stroke="#4b5563" stroke-width="4" stroke-linecap="round"/>
+      <line x1="130" y1="20" x2="130" y2="45" stroke="#4b5563" stroke-width="4" stroke-linecap="round"/>
+
+      <!-- Body parts (revealed on wrong guesses) -->
+      <circle id="head" class="body-part" cx="130" cy="62" r="18" stroke="#a78bfa" stroke-width="3" fill="none"/>
+      <line id="body" class="body-part" x1="130" y1="80" x2="130" y2="145" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+      <line id="arm-l" class="body-part" x1="130" y1="100" x2="105" y2="125" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+      <line id="arm-r" class="body-part" x1="130" y1="100" x2="155" y2="125" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+      <line id="leg-l" class="body-part" x1="130" y1="145" x2="105" y2="175" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+      <line id="leg-r" class="body-part" x1="130" y1="145" x2="155" y2="175" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right">
+    <div class="category" id="category">Category</div>
+    <div class="word" id="word"></div>
+    <div class="wrong-count">Wrong guesses: <span id="wrong-num">0</span> / 6</div>
+
+    <div class="hint-row">
+      <button class="hint-btn" id="hint-btn">Hint</button>
+      <span class="hint-text" id="hint-text"></span>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="keyboard" id="keyboard"></div>
+
+    <button class="new-game-btn" id="new-game-btn">New Game</button>
+    <a href="/audit" style="font-size:0.75rem;color:#64748b;text-decoration:none;margin-top:4px;" onmouseover="this.style.color='#a78bfa'" onmouseout="this.style.color='#64748b'">View Stats Audit</a>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  { word: 'JAVASCRIPT', category: 'Programming', hint: 'A scripting language for the web' },
+  { word: 'PYTHON', category: 'Programming', hint: 'Named after a British comedy group' },
+  { word: 'ALGORITHM', category: 'Computing', hint: 'Step-by-step problem solving procedure' },
+  { word: 'DATABASE', category: 'Computing', hint: 'Organized collection of structured data' },
+  { word: 'RECURSION', category: 'Computing', hint: 'A function that calls itself' },
+  { word: 'TELESCOPE', category: 'Science', hint: 'Used to observe distant stars' },
+  { word: 'PHOTOSYNTHESIS', category: 'Biology', hint: 'How plants make food from sunlight' },
+  { word: 'QUANTUM', category: 'Physics', hint: 'Discrete unit of energy' },
+  { word: 'VOLCANO', category: 'Geography', hint: 'Mountain that can erupt' },
+  { word: 'ARCHIPELAGO', category: 'Geography', hint: 'A group of islands' },
+  { word: 'SYMPHONY', category: 'Music', hint: 'A long orchestral composition' },
+  { word: 'CATHEDRAL', category: 'Architecture', hint: 'Principal church of a diocese' },
+  { word: 'LABYRINTH', category: 'Mythology', hint: 'A complex maze, home of the Minotaur' },
+  { word: 'CROISSANT', category: 'Food', hint: 'Buttery French pastry' },
+  { word: 'CHAMELEON', category: 'Animals', hint: 'A reptile that changes colour' },
+  { word: 'JELLYFISH', category: 'Animals', hint: 'Boneless ocean creature' },
+  { word: 'AVALANCHE', category: 'Nature', hint: 'Mass of snow sliding down a mountain' },
+  { word: 'ASTRONAUT', category: 'Space', hint: 'A person who travels to space' },
+  { word: 'SATELLITE', category: 'Space', hint: 'Object orbiting a planet' },
+  { word: 'DEMOCRACY', category: 'Politics', hint: 'Government by the people' },
+];
+
+const BODY_IDS = ['head', 'body', 'arm-l', 'arm-r', 'leg-l', 'leg-r'];
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+
+let word, category, hint, guessed, wrong, gameOver, hintUsed, startTime;
+
+function init() {
+  const entry = WORDS[Math.floor(Math.random() * WORDS.length)];
+  word = entry.word;
+  category = entry.category;
+  hint = entry.hint;
+  guessed = new Set();
+  wrong = 0;
+  gameOver = false;
+  hintUsed = false;
+
+  document.getElementById('category').textContent = category;
+  document.getElementById('wrong-num').textContent = '0';
+  document.getElementById('status').textContent = '';
+  document.getElementById('status').className = 'status';
+  document.getElementById('hint-btn').disabled = false;
+  document.getElementById('hint-text').textContent = '';
+
+  BODY_IDS.forEach(id => document.getElementById(id).classList.remove('visible'));
+
+  startTime = Date.now();
+  renderWord();
+  renderKeyboard();
+}
+
+function renderWord() {
+  const container = document.getElementById('word');
+  container.innerHTML = '';
+  word.split('').forEach(ch => {
+    const box = document.createElement('div');
+    if (ch === ' ') {
+      box.className = 'letter-box space';
+    } else {
+      box.className = 'letter-box';
+      box.textContent = guessed.has(ch) ? ch : '';
+    }
+    container.appendChild(box);
+  });
+}
+
+function renderKeyboard() {
+  const kb = document.getElementById('keyboard');
+  kb.innerHTML = '';
+  ROWS.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'key-row';
+    [...row].forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'key';
+      btn.textContent = ch;
+      btn.dataset.letter = ch;
+      if (guessed.has(ch)) {
+        btn.disabled = true;
+        btn.classList.add(word.includes(ch) ? 'correct' : 'wrong');
+      }
+      btn.addEventListener('click', () => guess(ch));
+      rowEl.appendChild(btn);
+    });
+    kb.appendChild(rowEl);
+  });
+}
+
+function guess(ch) {
+  if (gameOver || guessed.has(ch)) return;
+  guessed.add(ch);
+
+  if (word.includes(ch)) {
+    renderWord();
+    if ([...word].filter(c => c !== ' ').every(c => guessed.has(c))) {
+      endGame(true);
+    }
+  } else {
+    wrong++;
+    document.getElementById('wrong-num').textContent = wrong;
+    document.getElementById(BODY_IDS[wrong - 1]).classList.add('visible');
+    if (wrong >= 6) endGame(false);
+  }
+
+  updateKey(ch);
+}
+
+function updateKey(ch) {
+  const btn = document.querySelector(`.key[data-letter="${ch}"]`);
+  if (!btn) return;
+  btn.disabled = true;
+  btn.classList.add(word.includes(ch) ? 'correct' : 'wrong');
+}
+
+function endGame(won) {
+  gameOver = true;
+  const status = document.getElementById('status');
+  if (won) {
+    status.textContent = 'You won!';
+    status.className = 'status win';
+  } else {
+    status.textContent = `Game over — the word was ${word}`;
+    status.className = 'status lose';
+    // Reveal full word
+    document.getElementById('word').querySelectorAll('.letter-box').forEach((box, i) => {
+      const ch = word.replace(' ', '\0')[i];
+      if (ch !== '\0') box.textContent = word[i];
+    });
+    // Reveal all letters in word boxes properly
+    const boxes = document.getElementById('word').querySelectorAll('.letter-box:not(.space)');
+    let j = 0;
+    word.split('').forEach(ch => {
+      if (ch !== ' ') { boxes[j].textContent = ch; j++; }
+    });
+  }
+  document.querySelectorAll('.key:not(:disabled)').forEach(btn => btn.disabled = true);
+  document.getElementById('hint-btn').disabled = true;
+
+  // Save to database
+  fetch('/api/game', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      word,
+      category,
+      result: won ? 'win' : 'loss',
+      wrong_guesses: wrong,
+      total_guesses: guessed.size,
+      hint_used: hintUsed,
+      duration_s: Math.round((Date.now() - startTime) / 1000),
+    })
+  }).catch(() => {}); // silent if server not running
+}
+
+document.getElementById('hint-btn').addEventListener('click', () => {
+  if (hintUsed || gameOver) return;
+  hintUsed = true;
+  document.getElementById('hint-text').textContent = hint;
+  document.getElementById('hint-btn').disabled = true;
+});
+
+document.getElementById('new-game-btn').addEventListener('click', init);
+
+document.addEventListener('keydown', e => {
+  const ch = e.key.toUpperCase();
+  if (/^[A-Z]$/.test(ch)) guess(ch);
+});
+
+init();
+</script>
+</body>
+</html>

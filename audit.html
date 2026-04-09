@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hangman — Stats Audit</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #e2e8f0;
+      padding: 32px 24px;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+    }
+    h1 { font-size: 1.6rem; color: #a78bfa; letter-spacing: 0.1em; text-transform: uppercase; }
+    a.back {
+      font-size: 0.85rem; color: #64748b; text-decoration: none;
+      border: 1px solid #2d2d44; border-radius: 6px; padding: 5px 12px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    a.back:hover { color: #a78bfa; border-color: #7c3aed; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d44;
+      border-radius: 10px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+    .card .val {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #a78bfa;
+      line-height: 1.1;
+    }
+    .card .lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    .card.green .val { color: #4ade80; }
+    .card.red   .val { color: #f87171; }
+
+    h2 {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #7c3aed;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #2d2d44;
+      padding-bottom: 6px;
+    }
+
+    .section { margin-bottom: 36px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th {
+      text-align: left;
+      padding: 8px 12px;
+      background: #1a1a2e;
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      border-bottom: 1px solid #2d2d44;
+    }
+    td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #1e1e2e;
+    }
+    tr:hover td { background: #1a1a2e; }
+    .badge {
+      display: inline-block;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.win  { background: #14532d; color: #4ade80; }
+    .badge.loss { background: #450a0a; color: #f87171; }
+    .bar-wrap { background: #1a1a2e; border-radius: 4px; height: 8px; width: 100%; margin-top: 4px; }
+    .bar      { background: #7c3aed; border-radius: 4px; height: 8px; }
+    .bar.green { background: #16a34a; }
+    .empty { color: #475569; font-style: italic; text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Stats Audit</h1>
+  <a class="back" href="/">← Back to Game</a>
+</header>
+
+<!-- Summary cards -->
+<div class="grid" id="summary-grid">
+  <div class="card"><div class="val">—</div><div class="lbl">Total Games</div></div>
+</div>
+
+<!-- By category -->
+<div class="section">
+  <h2>Win Rate by Category</h2>
+  <table id="cat-table">
+    <thead><tr><th>Category</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead>
+    <tbody><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+  </table>
+</div>
+
+<!-- Hardest words -->
+<div class="section">
+  <h2>Hardest Words</h2>
+  <table id="hard-table">
+    <thead><tr><th>Word</th><th>Category</th><th>Attempts</th><th>Losses</th><th>Avg Wrong</th></tr></thead>
+    <tbody><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+  </table>
+</div>
+
+<!-- Recent games -->
+<div class="section">
+  <h2>Recent Games</h2>
+  <table id="recent-table">
+    <thead><tr><th>Word</th><th>Category</th><th>Result</th><th>Wrong</th><th>Guesses</th><th>Hint</th><th>Time (s)</th><th>Played At (UTC)</th></tr></thead>
+    <tbody><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+async function load() {
+  const [summary, byCat, hardest, recent] = await Promise.all([
+    fetch('/api/stats/summary').then(r => r.json()),
+    fetch('/api/stats/by_category').then(r => r.json()),
+    fetch('/api/stats/hardest_words').then(r => r.json()),
+    fetch('/api/stats/recent').then(r => r.json()),
+  ]);
+
+  // Summary cards
+  const winPct = summary.total_games > 0
+    ? Math.round(100 * summary.wins / summary.total_games)
+    : 0;
+  document.getElementById('summary-grid').innerHTML = `
+    <div class="card"><div class="val">${summary.total_games ?? 0}</div><div class="lbl">Total Games</div></div>
+    <div class="card green"><div class="val">${summary.wins ?? 0}</div><div class="lbl">Wins</div></div>
+    <div class="card red"><div class="val">${summary.losses ?? 0}</div><div class="lbl">Losses</div></div>
+    <div class="card"><div class="val">${winPct}%</div><div class="lbl">Win Rate</div></div>
+    <div class="card"><div class="val">${summary.avg_wrong ?? '—'}</div><div class="lbl">Avg Wrong</div></div>
+    <div class="card"><div class="val">${summary.avg_guesses ?? '—'}</div><div class="lbl">Avg Guesses</div></div>
+    <div class="card"><div class="val">${summary.hints_used ?? 0}</div><div class="lbl">Hints Used</div></div>
+    <div class="card"><div class="val">${summary.avg_duration_s ?? '—'}</div><div class="lbl">Avg Seconds</div></div>
+  `;
+
+  // Category table
+  const catBody = document.querySelector('#cat-table tbody');
+  if (byCat.length === 0) {
+    catBody.innerHTML = '<tr><td colspan="4" class="empty">No data yet — play some games!</td></tr>';
+  } else {
+    catBody.innerHTML = byCat.map(r => `
+      <tr>
+        <td>${r.category}</td>
+        <td>${r.games}</td>
+        <td>${r.wins}</td>
+        <td>
+          ${r.win_pct}%
+          <div class="bar-wrap"><div class="bar green" style="width:${r.win_pct}%"></div></div>
+        </td>
+      </tr>`).join('');
+  }
+
+  // Hardest words table
+  const hardBody = document.querySelector('#hard-table tbody');
+  if (hardest.length === 0) {
+    hardBody.innerHTML = '<tr><td colspan="5" class="empty">No data yet</td></tr>';
+  } else {
+    hardBody.innerHTML = hardest.map(r => `
+      <tr>
+        <td><strong>${r.word}</strong></td>
+        <td>${r.category}</td>
+        <td>${r.attempts}</td>
+        <td>${r.losses}</td>
+        <td>${r.avg_wrong}</td>
+      </tr>`).join('');
+  }
+
+  // Recent games table
+  const recBody = document.querySelector('#recent-table tbody');
+  if (recent.length === 0) {
+    recBody.innerHTML = '<tr><td colspan="8" class="empty">No games recorded yet</td></tr>';
+  } else {
+    recBody.innerHTML = recent.map(r => `
+      <tr>
+        <td><strong>${r.word}</strong></td>
+        <td>${r.category}</td>
+        <td><span class="badge ${r.result}">${r.result}</span></td>
+        <td>${r.wrong_guesses}</td>
+        <td>${r.total_guesses}</td>
+        <td>${r.hint_used ? 'Yes' : 'No'}</td>
+        <td>${r.duration_s ?? '—'}</td>
+        <td style="font-size:0.8rem;color:#64748b">${r.played_at}</td>
+      </tr>`).join('');
+  }
+}
+
+load().catch(err => {
+  document.body.insertAdjacentHTML('afterbegin',
+    `<div style="background:#450a0a;color:#f87171;padding:12px 20px;border-radius:8px;margin-bottom:16px">
+      Error loading data: ${err.message}
+    </div>`);
+});
+</script>
+</body>
+</html>
